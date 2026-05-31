@@ -1,5 +1,8 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   runApp(const MyApp());
@@ -12,215 +15,154 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-
       title: 'Agenda',
-
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: Colors.deepPurple,
-        ),
-      ),
-
-      home: const MyHomePage(
-        title: 'Agenda',
-      ),
+      home: const HomePage(),
     );
   }
 }
 
-class MyHomePage extends StatefulWidget {
-  const MyHomePage({
-    super.key,
-    required this.title,
-  });
-
-  final String title;
+class HomePage extends StatefulWidget {
+  const HomePage({super.key});
 
   @override
-  State<MyHomePage> createState() => _MyHomePageState();
+  State<HomePage> createState() => _HomePageState();
 }
 
-class _MyHomePageState extends State<MyHomePage> {
+class _HomePageState extends State<HomePage> {
+  final nomeController = TextEditingController();
+  final telefoneController = TextEditingController();
 
-  // Controllers
-  final TextEditingController nomeController =
-      TextEditingController();
-
-  final TextEditingController telefoneController =
-      TextEditingController();
-
-  // Lista de contatos
   List<Map<String, String>> contatos = [];
 
-  // Inserir contato
-  void inserirContato() {
+  @override
+  void initState() {
+    super.initState();
+    carregarContatos();
+  }
 
-    String nome = nomeController.text;
-    String telefone = telefoneController.text;
+  Future<void> carregarContatos() async {
+    SharedPreferences prefs =
+        await SharedPreferences.getInstance();
 
-    if (nome.isNotEmpty && telefone.isNotEmpty) {
+    List<String>? lista =
+        prefs.getStringList('contatos');
 
-      setState(() {
-
-        contatos.add({
-          "nome": nome,
-          "telefone": telefone,
-        });
-
-      });
-
-      nomeController.clear();
-      telefoneController.clear();
+    if (lista != null) {
+      contatos = lista
+          .map((item) => Map<String, String>.from(
+                jsonDecode(item),
+              ))
+          .toList();
     }
   }
 
-  // Listar contatos
-  void listarContatos() {
+  Future<void> salvarContato() async {
+    String nome = nomeController.text.trim();
+    String telefone = telefoneController.text.trim();
 
-    showDialog(
-
-      context: context,
-
-      builder: (context) {
-
-        return AlertDialog(
-
-          title: const Text(
-            "Lista de Contatos",
+    if (nome.isEmpty || telefone.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Preencha todos os campos',
           ),
+        ),
+      );
+      return;
+    }
 
-          content: SizedBox(
+    contatos.add({
+      'nome': nome,
+      'telefone': telefone,
+    });
 
-            width: double.maxFinite,
+    SharedPreferences prefs =
+        await SharedPreferences.getInstance();
 
-            child: contatos.isEmpty
+    List<String> lista = contatos
+        .map((contato) => jsonEncode(contato))
+        .toList();
 
-                ? const Text(
-                    "Nenhum contato cadastrado",
-                  )
-
-                : ListView.builder(
-
-                    shrinkWrap: true,
-
-                    itemCount: contatos.length,
-
-                    itemBuilder: (context, index) {
-
-                      return ListTile(
-
-                        leading: const Icon(
-                          Icons.person,
-                        ),
-
-                        title: Text(
-                          contatos[index]["nome"]!,
-                        ),
-
-                        subtitle: Text(
-                          contatos[index]["telefone"]!,
-                        ),
-                      );
-                    },
-                  ),
-          ),
-        );
-      },
+    await prefs.setStringList(
+      'contatos',
+      lista,
     );
+
+    nomeController.clear();
+    telefoneController.clear();
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Contato salvo!'),
+      ),
+    );
+  }
+
+  Future<void> listarContatos() async {
+    SharedPreferences prefs =
+        await SharedPreferences.getInstance();
+
+    List<String>? lista =
+        prefs.getStringList('contatos');
+
+    print('===== CONTATOS =====');
+
+    if (lista == null || lista.isEmpty) {
+      print('Nenhum contato cadastrado');
+      return;
+    }
+
+    for (String item in lista) {
+      Map<String, dynamic> contato =
+          jsonDecode(item);
+
+      print(
+        'Nome: ${contato['nome']} - Telefone: ${contato['telefone']}',
+      );
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-
     return Scaffold(
-
       appBar: AppBar(
-
-        backgroundColor:
-            Theme.of(context)
-                .colorScheme
-                .inversePrimary,
-
-        title: Text(widget.title),
+        title: const Text('Agenda'),
       ),
-
       body: Padding(
-
         padding: const EdgeInsets.all(16),
-
         child: Column(
-
           children: [
-
-            // Campo nome
             TextField(
-
               controller: nomeController,
-
               decoration: const InputDecoration(
-
-                labelText: "Nome",
-
+                labelText: 'Nome',
                 border: OutlineInputBorder(),
               ),
             ),
-
-            const SizedBox(height: 16),
-
-            // Campo telefone
+            const SizedBox(height: 15),
             TextField(
-
               controller: telefoneController,
-
-              keyboardType: TextInputType.number,
-
-              // SOMENTE NÚMEROS
+              keyboardType: TextInputType.phone,
               inputFormatters: [
                 FilteringTextInputFormatter.digitsOnly,
               ],
-
               decoration: const InputDecoration(
-
-                labelText: "Telefone",
-
+                labelText: 'Telefone',
                 border: OutlineInputBorder(),
               ),
             ),
-
-            const SizedBox(height: 24),
-
-            // Botões
+            const SizedBox(height: 20),
             Row(
-
               mainAxisAlignment:
                   MainAxisAlignment.spaceEvenly,
-
               children: [
-
-                ElevatedButton.icon(
-
-                  onPressed: inserirContato,
-
-                  icon: const Icon(
-                    Icons.save,
-                  ),
-
-                  label: const Text(
-                    "Inserir",
-                  ),
+                ElevatedButton(
+                  onPressed: salvarContato,
+                  child: const Text('Inserir'),
                 ),
-
-                ElevatedButton.icon(
-
+                ElevatedButton(
                   onPressed: listarContatos,
-
-                  icon: const Icon(
-                    Icons.list,
-                  ),
-
-                  label: const Text(
-                    "Listar",
-                  ),
+                  child: const Text('Listar'),
                 ),
               ],
             ),
